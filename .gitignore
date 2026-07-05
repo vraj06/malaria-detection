@@ -1,0 +1,9 @@
+*.pth
+__pycache__/
+*.pyc
+backend/static/
+node_modules/
+dist/
+.env
+vite-project/node_modules/
+vite-project/dist/
