@@ -42,7 +42,7 @@ logger.info(f"Using device: {DEVICE}")
 class MalariaModel(nn.Module):
     def __init__(self, num_classes=2):
         super(MalariaModel, self).__init__()
-        self.model = models.convnext_base(weights="DEFAULT")
+        self.model = models.convnext_base(weights=None)
         in_features = self.model.classifier[2].in_features
         self.model.classifier[2] = nn.Linear(in_features, num_classes)
 
