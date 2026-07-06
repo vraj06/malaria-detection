@@ -15,7 +15,7 @@ COPY . .
 
 # Remove any placeholder/empty model files baked into the image;
 # the real weights are downloaded at runtime via MODEL_URL
-RUN rm -f model.pth Convnext_weights.pth 2>/dev/null || true
+RUN rm -f model.pth Convnext_weights.pth efficientnetv2_weights_aug.pth 2>/dev/null || true
 
 EXPOSE 5000
 

@@ -16,13 +16,13 @@ from datetime import datetime
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="frontend_dist", static_url_path="")
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "*")
 CORS(app, resources={r"/*": {"origins": FRONTEND_URL}})
 
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 OUTPUT_FOLDER = "static"
-MODEL_PATH = "Convnext_weights.pth"
+MODEL_PATH = "efficientnetv2_weights_aug.pth"
 MODEL_URL = os.environ.get("MODEL_URL")  # e.g. Hugging Face direct download link
 
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
@@ -37,14 +37,15 @@ if not os.path.exists(MODEL_PATH) and MODEL_URL:
         logger.error(f"Failed to download model weights: {str(e)}")
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+torch.set_num_threads(1)
 logger.info(f"Using device: {DEVICE}")
 
 class MalariaModel(nn.Module):
     def __init__(self, num_classes=2):
         super(MalariaModel, self).__init__()
-        self.model = models.convnext_base(weights=None)
-        in_features = self.model.classifier[2].in_features
-        self.model.classifier[2] = nn.Linear(in_features, num_classes)
+        self.model = models.efficientnet_v2_s(weights=None)
+        in_features = self.model.classifier[1].in_features
+        self.model.classifier[1] = nn.Linear(in_features, num_classes)
 
     def forward(self, x):
         return self.model(x)
@@ -74,38 +75,37 @@ class ImprovedGradCAMPlusPlus:
         self.activations = None
         self.gradients = None
         self.target_layer.register_forward_hook(self.forward_hook)
+        self.target_layer.register_full_backward_hook(self.backward_hook)
 
     def forward_hook(self, module, input, output):
         self.activations = output.detach()
 
+    def backward_hook(self, module, grad_input, grad_output):
+        self.gradients = grad_output[0].detach()
+
     def generate_cam(self, input_tensor, class_idx=None):
         self.model.eval()
-        
-        if isinstance(self.activations, torch.Tensor):
-            self.activations.requires_grad_(True)
-        
-        with torch.enable_grad():
-            output = self.model(input_tensor)
-            
-            if class_idx is None:
-                class_idx = torch.argmax(output).item()
-            
-            score = output[0, class_idx]
-            
-            self.model.zero_grad()
-            score.backward(retain_graph=True)
-        
+
+        output = self.model(input_tensor)
+
+        if class_idx is None:
+            class_idx = torch.argmax(output).item()
+
+        score = output[0, class_idx]
+
+        self.model.zero_grad()
+        score.backward(retain_graph=True)
+
         if self.activations is None:
             logger.warning("No activations captured. Using fallback.")
             return self.generate_fallback_cam(input_tensor)
-        
-        activations = self.activations[0]
-        
-        if activations.grad is None:
+
+        if self.gradients is None:
             logger.warning("No gradients computed. Using fallback.")
             return self.generate_fallback_cam(input_tensor)
-        
-        grad_out = activations.grad[0]
+
+        activations = self.activations[0]
+        grad_out = self.gradients[0]
         
         grad_2 = grad_out ** 2
         grad_3 = grad_2 * grad_out
@@ -202,7 +202,9 @@ def save_visualization(original_image_bytes, heatmap, output_filename):
         raise
 
 try:
-    target_layer = model.model.features[-1]
+    target_layer = dict(model.named_modules())["model.features.7.2"]
+    if hasattr(target_layer, "inplace"):
+        target_layer.inplace = False
     grad_cam = ImprovedGradCAMPlusPlus(model, target_layer)
     logger.info("Improved Grad-CAM++ initialized successfully")
 except Exception as e:
@@ -212,7 +214,7 @@ except Exception as e:
 def preprocess_image(image_bytes):
     try:
         transform = transforms.Compose([
-            transforms.Resize((224, 224)),
+            transforms.Resize((384, 384)),
             transforms.ToTensor(),
             transforms.Normalize(
                 mean=[0.485, 0.456, 0.406],
@@ -337,6 +339,13 @@ def request_entity_too_large(error):
 def internal_error(error):
     logger.error(f"Internal server error: {str(error)}")
     return jsonify({'error': 'Internal server error'}), 500
+
+@app.route('/', defaults={'path': ''})
+@app.route('/<path:path>')
+def serve_frontend(path):
+    if path and os.path.exists(os.path.join(app.static_folder, path)):
+        return send_from_directory(app.static_folder, path)
+    return send_from_directory(app.static_folder, 'index.html')
 
 if __name__ == '__main__':
     logger.info("=" * 70)
