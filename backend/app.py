@@ -94,7 +94,7 @@ class ImprovedGradCAMPlusPlus:
         score = output[0, class_idx]
 
         self.model.zero_grad()
-        score.backward(retain_graph=True)
+        score.backward()
 
         if self.activations is None:
             logger.warning("No activations captured. Using fallback.")
@@ -284,6 +284,12 @@ def predict():
                 heatmap_url = f"{request.host_url.rstrip('/')}/static/{heatmap_filename}"
                 
                 logger.info(f"Heatmap generated successfully: {heatmap_filename}")
+
+                model.zero_grad(set_to_none=True)
+                grad_cam.activations = None
+                grad_cam.gradients = None
+                import gc
+                gc.collect()
                 
             except Exception as e:
                 logger.warning(f"Could not generate heatmap: {str(e)}")
