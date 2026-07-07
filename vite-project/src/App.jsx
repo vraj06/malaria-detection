@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import axios from "axios";
 import ImagePreview from "./components/ImagePreview";
-import Heatmap from "./components/Heatmap";
 import ConfettiEffect from "./components/ConfettiEffect";
 import ResultText from "./components/ResultText";
 import Avatar3D from "./components/Avatar3D";
@@ -12,7 +11,6 @@ const App = () => {
   const [prediction, setPrediction] = useState("");
   const fileInputRef = useRef(null);
   const [imagePreview, setImagePreview] = useState(null);
-  const [heatmapImage, setHeatmapImage] = useState(null);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [fadeOut, setFadeOut] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
@@ -42,7 +40,6 @@ const App = () => {
       setFile(null);
       setPrediction("");
       setImagePreview(null);
-      setHeatmapImage(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
@@ -60,20 +57,13 @@ const App = () => {
   setIsProcessing(true);
 
   try {
-    const API_BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
+    const API_BASE_URL = import.meta.env.VITE_API_URL || "";
     const response = await axios.post(`${API_BASE_URL}/predict`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
     
     console.log("Response:", response.data);
     setPrediction(response.data.prediction);
-    
-    if (response.data.heatmap_url) {
-      console.log("Setting heatmap:", response.data.heatmap_url);
-      setHeatmapImage(response.data.heatmap_url);
-    } else {
-      setHeatmapImage(null);
-    }
   } catch (error) {
     console.error("Error:", error);
     setPrediction("Error");
@@ -191,18 +181,6 @@ const App = () => {
                       />
                     </div>
 
-                    {prediction && (
-                      <div className="heatmap-section">
-                        <h3 className="section-title">Analysis Heatmap</h3>
-                        <div className="heatmap-display-wrapper">
-                          <Heatmap
-                            prediction={prediction}
-                            heatmapImage={heatmapImage}
-                            fadeOut={fadeOut}
-                          />
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {/* Prediction Result Card */}
@@ -246,8 +224,8 @@ const App = () => {
                   <div className="model-card">
                     <div className="card-icon">🧠</div>
                     <h3>Base Model</h3>
-                    <p><strong>ConvNeXt</strong></p>
-                    <p className="card-description">Modern convolutional neural network with improved architecture for image classification</p>
+                    <p><strong>EfficientNetV2-S</strong></p>
+                    <p className="card-description">Lightweight, high-efficiency convolutional neural network for image classification</p>
                   </div>
 
                   <div className="model-card">
@@ -265,10 +243,10 @@ const App = () => {
                   </div>
 
                   <div className="model-card">
-                    <div className="card-icon">🔍</div>
-                    <h3>Explainability</h3>
-                    <p><strong>Grad-CAM Heatmaps</strong></p>
-                    <p className="card-description">Visual explanations highlighting areas of malaria parasite detection</p>
+                    <div className="card-icon">⚡</div>
+                    <h3>Inference</h3>
+                    <p><strong>Fast & Lightweight</strong></p>
+                    <p className="card-description">Optimized for quick, low-resource predictions</p>
                   </div>
                 </div>
               </section>
@@ -283,15 +261,15 @@ const App = () => {
                     <div className="feature-bullet">✓</div>
                     <div className="feature-text">
                       <h4>High Accuracy</h4>
-                      <p>State-of-the-art ConvNeXt model trained on thousands of annotated blood smear images</p>
+                      <p>EfficientNetV2-S model trained on thousands of annotated blood smear images</p>
                     </div>
                   </div>
 
                   <div className="feature-item">
                     <div className="feature-bullet">✓</div>
                     <div className="feature-text">
-                      <h4>Explainable Results</h4>
-                      <p>Grad-CAM heatmaps provide visual explanations of model predictions for clinical validation</p>
+                      <h4>Simple Results</h4>
+                      <p>Clear, direct malaria detection results for quick review</p>
                     </div>
                   </div>
 
@@ -345,11 +323,7 @@ const App = () => {
                   </div>
                   <div className="tech-item">
                     <strong>Model:</strong>
-                    <p>ConvNeXt</p>
-                  </div>
-                  <div className="tech-item">
-                    <strong>Explainability:</strong>
-                    <p>Grad-CAM, Class Activation Maps</p>
+                    <p>EfficientNetV2-S</p>
                   </div>
                 </div>
               </section>
@@ -698,8 +672,7 @@ const App = () => {
           gap: 0.5rem;
         }
 
-        .image-display-wrapper,
-        .heatmap-display-wrapper {
+        .image-display-wrapper {
   border-radius: 10px;
   overflow: visible;
   border: 1px solid #e5e7eb;
@@ -709,14 +682,6 @@ const App = () => {
   justify-content: center;
   background: #f9fafb;
 }
-
-        .heatmap-section {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-          padding-top: 1.5rem;
-          border-top: 2px solid #e5e7eb;
-        }
 
         /* Result Card */
         .result-card {

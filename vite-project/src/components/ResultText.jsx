@@ -62,7 +62,7 @@ const ResultText = ({ prediction }) => {
             {isHealthy
               ? "Blood smear analysis complete. No malaria parasites detected in the sample."
               : isMalaria
-              ? "Malaria parasites have been detected in the blood smear sample. Red areas in the heatmap indicate identified parasite regions."
+              ? "Malaria parasites have been detected in the blood smear sample."
               : "Analysis encountered an issue. Please try again with a different image."}
           </p>
         </div>
